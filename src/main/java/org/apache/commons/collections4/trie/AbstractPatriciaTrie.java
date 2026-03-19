@@ -1341,15 +1341,18 @@ public abstract class AbstractPatriciaTrie<K, V> extends AbstractBitwiseTrie<K, 
         }
 
         final TrieEntry<K, V> found = getNearestEntryForKey(key, lengthInBits);
-        if (compareKeys(key, found.key)) {
+        if (keysAreEqual(key, found.key)) {
             return found;
         }
 
+        // bitIndex is the first bit that is different in the search key and the nearest found key
         final int bitIndex = bitIndex(key, found.key);
         if (KeyAnalyzer.isValidBitIndex(bitIndex)) {
             if (!isBitSet(key, bitIndex, lengthInBits)) {
-                // this means key < found
-                // found is a ceiling candidate; walk backward to find the smallest entry still >= key
+                // the key's bit at the bitIndex is 0
+                // it is less than the nearest found entry's key
+                // search key < found.key
+                // found is a ceiling candidate, walk backward to find the smallest entry still >= key
                 TrieEntry<K, V> ceiling = found;
                 TrieEntry<K, V> prev = previousEntry(found);
                 while (prev != null && !prev.isEmpty() && getKeyAnalyzer().compare(key, prev.key) <= 0) {
@@ -1358,8 +1361,11 @@ public abstract class AbstractPatriciaTrie<K, V> extends AbstractBitwiseTrie<K, 
                 }
                 return ceiling;
             }
-            // this means key > found
-            // walk forward to find the first entry > key
+
+            // the key's bit at the bitIndex is 1
+            // it is greater than the found entry's key - therefore walk down the tree
+            // search key > found.key
+            // walk forward to find the first entry.key > key
             TrieEntry<K, V> next = nextEntry(found);
             while (next != null && getKeyAnalyzer().compare(key, next.key) > 0) {
                 next = nextEntry(next);
@@ -1410,7 +1416,7 @@ public abstract class AbstractPatriciaTrie<K, V> extends AbstractBitwiseTrie<K, 
         final K key = castKey(k);
         final int lengthInBits = lengthInBits(key);
         final TrieEntry<K, V> entry = getNearestEntryForKey(key, lengthInBits);
-        return !entry.isEmpty() && compareKeys(key, entry.key);
+        return !entry.isEmpty() && keysAreEqual(key, entry.key);
     }
 
     /**
@@ -1467,7 +1473,7 @@ public abstract class AbstractPatriciaTrie<K, V> extends AbstractBitwiseTrie<K, 
         }
 
         final TrieEntry<K, V> found = getNearestEntryForKey(key, lengthInBits);
-        if (compareKeys(key, found.key)) {
+        if (keysAreEqual(key, found.key)) {
             return found;
         }
 
@@ -1483,8 +1489,7 @@ public abstract class AbstractPatriciaTrie<K, V> extends AbstractBitwiseTrie<K, 
                 return floor;
             }
             TrieEntry<K, V> prev = previousEntry(found);
-            while (prev != null && !prev.isEmpty()
-                    && getKeyAnalyzer().compare(key, prev.key) < 0) {
+            while (prev != null && !prev.isEmpty() && getKeyAnalyzer().compare(key, prev.key) < 0) {
                 prev = previousEntry(prev);
             }
             if (prev == null || prev.isEmpty()) {
@@ -1563,12 +1568,12 @@ public abstract class AbstractPatriciaTrie<K, V> extends AbstractBitwiseTrie<K, 
 
         final int lengthInBits = lengthInBits(key);
         final TrieEntry<K, V> entry = getNearestEntryForKey(key, lengthInBits);
-        return !entry.isEmpty() && compareKeys(key, entry.key) ? entry : null;
+        return !entry.isEmpty() && keysAreEqual(key, entry.key) ? entry : null;
     }
 
     /**
      * Gets the nearest entry for a given key.  This is useful
-     * for finding knowing if a given key exists (and finding the value
+     * for knowing if a given key exists (and finding the value
      * for it), or for inserting the key.
      *
      * The actual get implementation. This is very similar to
@@ -1638,6 +1643,7 @@ public abstract class AbstractPatriciaTrie<K, V> extends AbstractBitwiseTrie<K, 
 
         if (lengthInBits == 0) {
             if (!root.isEmpty()) {
+                // If data in root, and more after -- return it.
                 if (size() > 1) {
                     return nextEntry(root);
                 }
@@ -1649,7 +1655,7 @@ public abstract class AbstractPatriciaTrie<K, V> extends AbstractBitwiseTrie<K, 
         }
 
         final TrieEntry<K, V> found = getNearestEntryForKey(key, lengthInBits);
-        if (compareKeys(key, found.key)) {
+        if (keysAreEqual(key, found.key)) {
             return nextEntry(found);
         }
 
@@ -1658,14 +1664,12 @@ public abstract class AbstractPatriciaTrie<K, V> extends AbstractBitwiseTrie<K, 
             if (!isBitSet(key, bitIndex, lengthInBits)) {
                 TrieEntry<K, V> ceiling = found;
                 TrieEntry<K, V> prev = previousEntry(found);
-                while (prev != null && !prev.isEmpty()
-                        && getKeyAnalyzer().compare(key, prev.key) <= 0) {
+                while (prev != null && !prev.isEmpty() && getKeyAnalyzer().compare(key, prev.key) <= 0) {
                     ceiling = prev;
                     prev = previousEntry(prev);
                 }
                 return ceiling;
             }
-            // key has bit 1, found has bit 0 at bitIndex -> key > found
             TrieEntry<K, V> next = nextEntry(found);
             while (next != null && getKeyAnalyzer().compare(key, next.key) > 0) {
                 next = nextEntry(next);
@@ -1743,7 +1747,7 @@ public abstract class AbstractPatriciaTrie<K, V> extends AbstractBitwiseTrie<K, 
         }
 
         final TrieEntry<K, V> found = getNearestEntryForKey(key, lengthInBits);
-        if (compareKeys(key, found.key)) {
+        if (keysAreEqual(key, found.key)) {
             return previousEntry(found);
         }
 
@@ -1760,8 +1764,7 @@ public abstract class AbstractPatriciaTrie<K, V> extends AbstractBitwiseTrie<K, 
             }
 
             TrieEntry<K, V> prev = previousEntry(found);
-            while (prev != null && !prev.isEmpty()
-                    && getKeyAnalyzer().compare(key, prev.key) < 0) {
+            while (prev != null && !prev.isEmpty() && getKeyAnalyzer().compare(key, prev.key) < 0) {
                 prev = previousEntry(prev);
             }
             if (prev == null || prev.isEmpty()) {
@@ -2030,7 +2033,7 @@ public abstract class AbstractPatriciaTrie<K, V> extends AbstractBitwiseTrie<K, 
         }
 
         final TrieEntry<K, V> found = getNearestEntryForKey(key, lengthInBits);
-        if (compareKeys(key, found.key)) {
+        if (keysAreEqual(key, found.key)) {
             if (found.isEmpty()) { // <- must be the root
                 incrementSize();
             } else {
@@ -2106,7 +2109,7 @@ public abstract class AbstractPatriciaTrie<K, V> extends AbstractBitwiseTrie<K, 
         TrieEntry<K, V> path = root;
         while (true) {
             if (current.bitIndex <= path.bitIndex) {
-                if (!current.isEmpty() && compareKeys(key, current.key)) {
+                if (!current.isEmpty() && keysAreEqual(key, current.key)) {
                     return removeEntry(current);
                 }
                 return null;
